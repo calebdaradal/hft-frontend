@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react'
-import { useNow, useSeries, useState_ } from '@/api/hooks'
+import { useBotControl, useBotHealth, useNow, useSeries, useState_ } from '@/api/hooks'
 import { useLive } from '@/api/live'
-import type { PaperRun } from '@/api/types'
+import type { BotHealth, PaperRun } from '@/api/types'
+import { BotHealthBanner } from '@/components/BotHealthBanner'
 import { EquityChart } from '@/components/EquityChart'
-import { Badge, Card, Empty, Select, Stat } from '@/components/ui'
+import { Badge, Button, Card, Empty, ErrorText, Select, Stat } from '@/components/ui'
 import { ago, int, num, pnlClass } from '@/lib/utils'
 
-function runState(r: PaperRun): { tone: 'good' | 'bad' | 'warn' | 'muted'; label: string } {
+function runState(r: PaperRun, hp?: BotHealth['paper'][number]): { tone: 'good' | 'bad' | 'warn' | 'muted'; label: string } {
   if (r.status?.killed) return { tone: 'bad', label: 'killed' }
   if (r.service?.alive) return { tone: 'good', label: 'running' }
+  if (hp?.desired) return { tone: 'bad', label: 'down – retrying' }
   return { tone: 'muted', label: 'stopped' }
 }
 
@@ -18,6 +20,8 @@ export default function Dashboard() {
   const live = useLive()
   const st = useState_(10_000)
   const now = useNow()
+  const ctl = useBotControl()
+  const bh = useBotHealth().data
   const paper = useMemo(() => (live.paper.length ? live.paper : (st.data?.paper ?? [])), [live.paper, st.data?.paper])
   const rec = live.recorder ?? st.data?.recorder ?? null
   const [picked, setSel] = useState<string>('')
@@ -30,10 +34,34 @@ export default function Dashboard() {
     <div className="space-y-5">
       <h1 className="text-xl font-semibold">Live monitoring</h1>
 
+      <BotHealthBanner />
+      <ErrorText error={ctl.error} />
+      {ctl.data?.message && !ctl.isPending && <p className="text-xs text-muted">{ctl.data.message}</p>}
+
       <div className="grid gap-5 lg:grid-cols-3">
         <Card
           title="Recorder"
-          actions={<Badge tone={rec?.alive ? 'good' : 'muted'}>{rec?.alive ? 'running' : 'stopped'}</Badge>}
+          actions={
+            <>
+              <Badge tone={rec?.alive ? 'good' : bh?.recorder.desired ? 'bad' : 'muted'}>
+                {rec?.alive ? 'running' : bh?.recorder.desired ? 'down – retrying' : 'stopped'}
+              </Badge>
+              {rec?.alive ? (
+                <>
+                  <Button size="sm" disabled={ctl.isPending} onClick={() => ctl.mutate({ kind: 'recorder', op: 'restart' })}>
+                    Restart
+                  </Button>
+                  <Button size="sm" variant="danger" disabled={ctl.isPending} onClick={() => ctl.mutate({ kind: 'recorder', op: 'stop' })}>
+                    Stop
+                  </Button>
+                </>
+              ) : (
+                <Button size="sm" variant="good" disabled={ctl.isPending} onClick={() => ctl.mutate({ kind: 'recorder', op: 'start' })}>
+                  Start
+                </Button>
+              )}
+            </>
+          }
         >
           {rec ? (
             <div className="grid grid-cols-2 gap-4">
@@ -83,17 +111,32 @@ export default function Dashboard() {
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {paper.map((r) => {
-              const s = runState(r)
+              const hp = bh?.paper.find((p) => p.name === r.name)
+              const s = runState(r, hp)
               const sx = r.status ?? {}
               return (
-                <button
+                <div
                   key={r.name}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setSel(r.name)}
+                  onKeyDown={(e) => e.key === 'Enter' && setSel(r.name)}
                   className={`cursor-pointer rounded-md border p-3 text-left ${sel === r.name ? 'border-accent bg-panel2' : 'border-line hover:bg-panel2'}`}
                 >
-                  <div className="mb-2 flex items-center justify-between">
+                  <div className="mb-2 flex items-center justify-between gap-2">
                     <span className="font-medium">{r.name}</span>
-                    <Badge tone={s.tone}>{s.label}</Badge>
+                    <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                      <Badge tone={s.tone}>{s.label}</Badge>
+                      {r.service?.alive ? (
+                        <Button size="sm" variant="danger" disabled={ctl.isPending} onClick={() => ctl.mutate({ kind: 'paper', op: 'stop', name: r.name })}>
+                          Stop
+                        </Button>
+                      ) : (
+                        <Button size="sm" variant="good" disabled={ctl.isPending || !!r.status?.killed} title={r.status?.killed ? 'Clear the kill switch on the Paper page first' : ''} onClick={() => ctl.mutate({ kind: 'paper', op: 'start', name: r.name })}>
+                          Start
+                        </Button>
+                      )}
+                    </div>
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <Stat label="Equity" value={num(sx.equity)} />
@@ -104,7 +147,7 @@ export default function Dashboard() {
                     {r.strategy ?? r.spec?.strategy} · hb {ago(r.service?.heartbeat ? now - r.service.heartbeat : null)} ago
                     {sx.kill_reason ? ` · ${sx.kill_reason}` : ''}
                   </div>
-                </button>
+                </div>
               )
             })}
           </div>

@@ -20,7 +20,8 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   })
   if (!res.ok) {
-    let msg = res.statusText
+    let msg = res.statusText || `HTTP ${res.status}`
+    if (res.status === 502 || res.status === 503 || res.status === 504) msg = `Backend unreachable (HTTP ${res.status}). Is the API running?`
     try {
       const j = await res.json()
       msg = typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail ?? j)

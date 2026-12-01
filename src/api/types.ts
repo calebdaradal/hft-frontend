@@ -158,3 +158,39 @@ export interface LiveTick {
   paper: PaperRun[]
   logs: LogRec[]
 }
+
+export interface BotIssue {
+  level: 'error' | 'warn'
+  code: string
+  msg: string
+}
+
+export interface BotHealth {
+  ok: boolean
+  now: number
+  issues: BotIssue[]
+  recorder: {
+    desired: boolean
+    alive: boolean
+    pid: number | null
+    connected: boolean | null
+    uptime_s: number | null
+    last_msg_age_s: number | null
+    last_error: string | null
+    restarts: number
+    retry_error: string | null
+  }
+  paper: {
+    name: string
+    desired: boolean
+    alive: boolean
+    pid: number | null
+    status: string | null
+    reason: string | null
+    heartbeat_age_s: number | null
+    restarts: number
+    retry_error: string | null
+  }[]
+  supervisor: { enabled: boolean; running: boolean; last_tick_age_s: number | null }
+  events: { ts: number; level: 'info' | 'warn' | 'error'; msg: string }[]
+}

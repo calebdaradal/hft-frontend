@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api, post } from './client'
-import type { AppState, DbRun, Job, LogRec, ParamDef, Preset, SeriesPoint } from './types'
+import type { AppState, BotHealth, DbRun, Job, LogRec, ParamDef, Preset, SeriesPoint } from './types'
 
 /** Current epoch seconds, refreshed on an interval (keeps render pure). */
 export function useNow(intervalMs = 5000) {
@@ -55,12 +55,30 @@ export const useParamSchema = () =>
 export const usePresets = () => useQuery({ queryKey: ['presets'], queryFn: () => api<Preset[]>('/presets') })
 export const useDbRuns = () => useQuery({ queryKey: ['db-runs'], queryFn: () => api<DbRun[]>('/runs?limit=200'), refetchInterval: 15_000 })
 
+export const useBotHealth = () =>
+  useQuery({ queryKey: ['bot-health'], queryFn: () => api<BotHealth>('/bot/health'), refetchInterval: 3000, retry: 1 })
+
 export function useAction() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (v: { action: string; params?: Record<string, unknown> }) => post<{ job: number }>('/actions', v),
+    mutationFn: (v: { action: string; params?: Record<string, unknown> }) =>
+      post<{ job: number | null; message?: string }>('/actions', v),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['jobs'] })
+      void qc.invalidateQueries({ queryKey: ['state'] })
+      void qc.invalidateQueries({ queryKey: ['bot-health'] })
+    },
+  })
+}
+
+/** Start / stop / restart the recorder or a paper run through the supervised control endpoints. */
+export function useBotControl() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { kind: 'recorder' | 'paper'; op: 'start' | 'stop' | 'restart'; name?: string }) =>
+      post<{ message: string }>(v.kind === 'recorder' ? `/bot/recorder/${v.op}` : `/bot/paper/${encodeURIComponent(v.name ?? '')}/${v.op}`),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['bot-health'] })
       void qc.invalidateQueries({ queryKey: ['state'] })
     },
   })
