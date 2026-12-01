@@ -51,7 +51,7 @@ export default function Research() {
         </div>
         {st.data?.raw && (
           <p className="mt-3 text-xs text-muted">
-            Raw: {st.data.raw.symbol} · {st.data.raw.start} → {st.data.raw.end} · {int(st.data.raw.segments)} segments · {num(st.data.raw.mb, 0)} MB
+            Raw: {st.data.raw.symbol} · {st.data.raw.start != null ? iso(st.data.raw.start) : '–'} → {st.data.raw.end != null ? iso(st.data.raw.end) : '–'} · {int(st.data.raw.segments)} segments · {num(st.data.raw.mb, 0)} MB
           </p>
         )}
       </Card>

@@ -40,10 +40,10 @@ export default function Dashboard() {
               <Stat label="Symbol" value={rec.symbol ?? '–'} />
               <Stat label="Uptime" value={ago(rec.uptime_s)} />
               <Stat label="Last msg" value={ago(rec.last_msg_age_s)} className={(rec.last_msg_age_s ?? 0) > 5 ? 'text-warn' : ''} />
-              <Stat label="Messages" value={int(rec.messages)} />
+              <Stat label="Messages" value={int(Object.values(rec.messages ?? {}).reduce((a, b) => a + (Number(b) || 0), 0))} />
               <Stat label="Gaps" value={int(rec.gaps)} className={(rec.gaps ?? 0) > 0 ? 'text-warn' : ''} />
               <Stat label="Reconnects" value={int(rec.reconnects)} />
-              <Stat label="RTT p50/p99 ms" value={`${num(rec.rtt_ms_p50, 0)} / ${num(rec.rtt_ms_p99, 0)}`} />
+              <Stat label="RTT p50/p95 ms" value={`${num(rec.rtt_ms_p50, 0)} / ${num(rec.rtt_ms_p95, 0)}`} />
               <Stat label="Connected" value={rec.connected ? 'yes' : 'no'} />
             </div>
           ) : (
@@ -54,16 +54,22 @@ export default function Dashboard() {
         <Card title="Readiness" actions={ready && <Badge tone={ready.ready ? 'good' : 'warn'}>{ready.ready ? 'ready' : 'not ready'}</Badge>} className="lg:col-span-2">
           {ready ? (
             <div className="space-y-2 text-sm">
-              {ready.verdict && <p className="text-muted">{ready.verdict}</p>}
+              {ready.verdict && <p className="text-muted">Verdict: {ready.verdict}</p>}
               <ul className="grid gap-1 sm:grid-cols-2">
-                {(ready.checks ?? []).map((c, i) => (
-                  <li key={i} className="flex items-center gap-2">
-                    <span className={c.ok ? 'text-good' : 'text-bad'}>{c.ok ? '●' : '○'}</span>
-                    <span>{c.name}</span>
-                    <span className="truncate text-xs text-muted">{c.detail}</span>
+                {Object.entries(ready.checks ?? {}).map(([name, ok]) => (
+                  <li key={name} className="flex items-center gap-2">
+                    <span className={ok ? 'text-good' : 'text-bad'}>{ok ? '●' : '○'}</span>
+                    <span>{name.replace(/_/g, ' ')}</span>
                   </li>
                 ))}
               </ul>
+              {(ready.actions ?? []).length > 0 && (
+                <ul className="space-y-1 text-xs text-muted">
+                  {ready.actions!.map((a, i) => (
+                    <li key={i}>→ {a}</li>
+                  ))}
+                </ul>
+              )}
             </div>
           ) : (
             <Empty>Loading…</Empty>

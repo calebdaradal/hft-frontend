@@ -7,12 +7,13 @@ export interface Recorder {
   uptime_s?: number
   connected?: boolean
   last_msg_age_s?: number
-  messages?: number
+  messages?: Record<string, number>
   rows_written?: number
   gaps?: number
   reconnects?: number
   rtt_ms_p50?: number
-  rtt_ms_p99?: number
+  rtt_ms_p95?: number
+  rtt_ms_max?: number
   alive?: boolean
   [k: string]: unknown
 }
@@ -50,7 +51,7 @@ export interface Dataset {
 
 export interface RunInfo {
   name: string
-  summary: { ticks?: number; fills?: number; decisions?: number; pnl?: number; start_equity?: number; end_equity?: number; position?: number }
+  summary: { ticks?: number; fills?: number; decisions?: number; pnl?: number; start_equity?: number; end_equity?: number; position?: number } | null
 }
 
 export interface Job {
@@ -72,7 +73,7 @@ export interface Gate {
 }
 
 export interface Verdict {
-  eval_id?: number
+  eval_id?: string | number
   strategy?: string
   dataset_id?: number
   overall?: string
@@ -87,11 +88,11 @@ export interface AppState {
   disk_free_gb: number
   disk_total_gb: number
   recorder: Recorder | null
-  raw: { symbol?: string; start?: string; end?: string; segments?: number; mb?: number } | null
+  raw: { symbol?: string; start?: number; end?: number; segments?: number; mb?: number } | null
   datasets: Dataset[]
   paper: PaperRun[]
   runs: RunInfo[]
-  readiness: { ready?: boolean; verdict?: string; checks?: { name?: string; ok?: boolean; detail?: string }[]; actions?: string[] } | null
+  readiness: { ready?: boolean; verdict?: string | null; checks?: Record<string, boolean>; gates?: Record<string, string> | null; actions?: string[] } | null
   verdict: Verdict | null
   files: { dir: string; name: string; size: number; mtime: number }[]
   jobs: Job[]
